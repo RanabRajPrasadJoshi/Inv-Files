@@ -13,6 +13,9 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://images.unsplash.com/photo-1615486364324-2f0b1af0be27?w=1200">
 
+<!-- open the connections to the product server early: the first products arrive sooner -->
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;1,9..144,500&family=Karla:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -205,6 +208,7 @@
         <p class="muted" id="inventoryUpdated">Loading live stock…</p>
       </div>
       <div class="inventory-head-actions">
+        <button class="btn btn-ghost small" id="inventoryExpandAll" hidden>Expand all colours</button>
         <button class="btn btn-ghost small" id="inventoryRefresh">Refresh now</button>
         <button class="btn btn-primary small" id="inventoryExport">Export CSV</button>
       </div>

@@ -1,5 +1,5 @@
 /**
- * WOOLLY & CO. — frontend logic
+ * BACCABI'U — website logic
  * ------------------------------------------------------------
  * No framework, no bundler. Talks to Google Apps Script for
  * everything product- and order-related. Google Sheets stays the
@@ -13,8 +13,9 @@ const CONFIG = {
   // Paste your Apps Script Web App /exec URL here after deploying Code.gs
   API_URL: 'https://script.google.com/macros/s/AKfycbz5yOMD8mvsn8j8guj56Tn-Iq5BKlpBIW9vao7N7hGIlsQCFU2n0i_g1QmjARu36c5r/exec',
   REFRESH_MS: 30000,      // background product refresh interval
-  CURRENCY_PREFIX: 'Rs. ',
-  LOW_STOCK_THRESHOLD: 5
+  CURRENCY_PREFIX: 'NT$ ', // all prices are New Taiwan Dollars
+  LOW_STOCK_THRESHOLD: 5,
+  SNAPSHOT_KEY: 'baccabiu_products_v2'   // last product list, kept in the browser for an instant start
 };
 
 // ====== STATE ==================================================
@@ -26,6 +27,8 @@ const state = {
   filters: { category: 'all', inStockOnly: false, featuredOnly: false, newOnly: false, sort: 'default', q: '' },
   inventorySort: { key: 'category', dir: 'asc' },
   inventoryFilter: { q: '', category: 'all', status: 'all' },
+  inventoryOpen: new Set(),   // products whose colours are expanded on the Inventory page
+  pdColour: {},               // product id -> chosen colour id on its product page
   dataSignature: '',
   route: { view: 'home', params: {} }
 };
@@ -40,6 +43,11 @@ document.addEventListener('DOMContentLoaded', () => {
   bindGlobalUI();
   watchSheetImages();
   window.addEventListener('hashchange', route);
+  // Instant start: show the last product list straight away, then refresh it in the background
+  try {
+    const snap = JSON.parse(localStorage.getItem(CONFIG.SNAPSHOT_KEY) || 'null');
+    if (snap && Array.isArray(snap.products)) applyProducts(snap.products, snap.at || 0);
+  } catch (e) { /* no snapshot yet */ }
   route();               // handle whatever hash is already in the URL
   loadProducts(true);
   setInterval(() => loadProducts(false), CONFIG.REFRESH_MS);
@@ -53,31 +61,50 @@ async function loadProducts(isFirstLoad) {
     if (!data.ok) throw new Error(data.error || 'Could not load products.');
 
     const products = (data.products || []).filter(p => p && (p.id || p.name));
-    const signature = JSON.stringify(products);
-    const wasEmpty = state.lastFetch === 0;
-    state.lastFetch = Date.now();
-    updateInventoryStamp();
-
-    // Background refresh with nothing changed: leave the page alone (no flicker,
-    // no lost quantity you were typing on a product page).
-    if (!wasEmpty && signature === state.dataSignature) return;
-    state.dataSignature = signature;
-
-    state.products = products;
-    state.productsById = new Map(products.map(p => [String(p.id), p]));
-
-    reconcileCartWithStock();
-    renderCurrentView();
-    renderCategoryFilters();
-    renderCategoryStrip();
-    renderInventoryCategoryOptions();
+    try { localStorage.setItem(CONFIG.SNAPSHOT_KEY, JSON.stringify({ at: Date.now(), products })); } catch (e) { /* storage full / blocked */ }
+    applyProducts(products, Date.now());
   } catch (err) {
     console.error(err);
-    if (isFirstLoad) {
+    if (isFirstLoad && !state.products.length) {
       showToast("Couldn't load products. Check the API_URL in script.js.");
       renderFetchError();
     }
   }
+}
+
+/** Puts a product list on the page (from the saved copy or from the server). */
+function applyProducts(products, fetchedAt) {
+  const signature = JSON.stringify(products);
+  const wasEmpty = state.lastFetch === 0;
+  state.lastFetch = fetchedAt || Date.now();
+  updateInventoryStamp();
+  // nothing changed: leave the page alone (no flicker, no lost quantity on a product page)
+  if (!wasEmpty && signature === state.dataSignature) return;
+  state.dataSignature = signature;
+
+  // colours become products of their own too (cart, checkout and search work with them)
+  products.forEach(p => {
+    p.variants = Array.isArray(p.variants) ? p.variants : [];
+    p.variants.forEach(v => {
+      v.isVariant = true;
+      v.category = p.category;
+      v.parentName = p.name;
+      v.description = '';
+      if (!v.image && !v.sheetImage) { v.fallbackFrom = p; }
+    });
+  });
+  state.products = products;
+  state.productsById = new Map();
+  products.forEach(p => {
+    state.productsById.set(String(p.id), p);
+    p.variants.forEach(v => state.productsById.set(String(v.id), v));
+  });
+
+  reconcileCartWithStock();
+  renderCurrentView();
+  renderCategoryFilters();
+  renderCategoryStrip();
+  renderInventoryCategoryOptions();
 }
 
 function renderFetchError() {
@@ -125,6 +152,7 @@ function route() {
 
   closeMobileMenu();
   closeCartDrawer();
+  if ($('#checkoutModal').classList.contains('open')) hideModal();
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
 
   if (view === 'shop') {
@@ -199,6 +227,7 @@ function applyFilters(products) {
       p.name.toLowerCase().includes(q) ||
       String(p.id).toLowerCase().includes(q) ||
       String(p.mandarin || '').toLowerCase().includes(q) ||
+      (p.variants || []).some(v => String(v.sku).toLowerCase().includes(q) || String(v.colour || '').toLowerCase().includes(q)) ||
       String(p.description || '').toLowerCase().includes(q) ||
       String(p.category || '').toLowerCase().includes(q)
     );
@@ -244,7 +273,13 @@ function syncFilterUI() {
 // ====== PRODUCT CARD ===============================================
 function productCard(p) {
   const status = stockStatus(p);
+  const colours = p.variants || [];
   const disabled = p.quantity <= 0 ? 'disabled' : '';
+  const inStockColours = colours.filter(v => v.quantity > 0).length;
+  const actions = colours.length
+    ? `<a class="btn btn-primary full" href="#/product/${encodeURIComponent(p.id)}">Choose colour</a>`
+    : `<button class="btn btn-ghost" ${disabled} data-add-cart="${p.id}">Add to cart</button>
+       <button class="btn btn-primary" ${disabled} data-buy-now="${p.id}">Buy now</button>`;
   return `
   <article class="product-card">
     <div class="product-media">
@@ -262,10 +297,8 @@ function productCard(p) {
       </div>
       <h3 class="product-name"><a href="#/product/${encodeURIComponent(p.id)}" data-route-product="${p.id}">${escapeHtml(p.name)}</a></h3>
       ${p.mandarin ? `<p class="product-mandarin">${escapeHtml(p.mandarin)}</p>` : ''}
-      <div class="product-actions">
-        <button class="btn btn-ghost" ${disabled} data-add-cart="${p.id}">Add to cart</button>
-        <button class="btn btn-primary" ${disabled} data-buy-now="${p.id}">Buy now</button>
-      </div>
+      ${colours.length ? `<p class="colour-chip"><span class="dot"></span>${colours.length} colours · ${inStockColours} in stock</p>` : ''}
+      <div class="product-actions">${actions}</div>
     </div>
   </article>`;
 }
@@ -284,7 +317,7 @@ function stockStatus(p) {
  * Each picture is requested once, kept in memory, and also saved in the
  * browser's Cache Storage for 30 minutes so repeat visits are instant.
  */
-const SHEET_IMG = { urls: new Map(), pending: new Map(), queue: [], active: 0, MAX_PARALLEL: 3 };
+const SHEET_IMG = { urls: new Map(), pending: new Map(), queue: [], active: 0, MAX_PARALLEL: 6 };
 const SHEET_IMG_CACHE = 'woolly-sheet-images-v1';
 const SHEET_IMG_TTL_MS = 30 * 60 * 1000;
 
@@ -406,9 +439,7 @@ function imageFor(p) {
     const ready = SHEET_IMG.urls.get(sheetKey(p));
     return ready || placeholderImg(); // real picture is swapped in by fillSheetImage()
   }
-  // no link: look for a photo named after the SKU in the website's images folder,
-  // e.g. images/F003-EG-MR.jpg (other file types are tried automatically)
-  return 'images/' + encodeURIComponent(p.sku || p.id) + '.jpg';
+  return placeholderImg();   // no photo in the Warehouse Image cell yet
 }
 
 /** If a picture fails to load, try the other common file types, then the placeholder. */
@@ -439,43 +470,71 @@ function placeholderImg() {
 }
 
 function formatPrice(n) {
-  return CONFIG.CURRENCY_PREFIX + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return CONFIG.CURRENCY_PREFIX + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 }
 
 // ====== RENDER: PRODUCT DETAIL ======================================
 function renderProductDetail(id) {
-  const p = state.productsById.get(String(id));
+  let p = state.productsById.get(String(id));
   const wrap = $('#productDetail');
   if (!p) {
     wrap.innerHTML = state.products.length
       ? `<p class="empty-state">That product isn't available anymore.</p><p><a class="text-link" href="#/shop" data-route="/shop">← Back to shop</a></p>`
       : `<p class="empty-state">Loading…</p>`;
-    bindRouteLinks(wrap);
     return;
   }
-  const status = stockStatus(p);
-  const max = Math.max(p.quantity, 0);
+  // a colour's own link (#/product/F077-BM-CL-03) opens its product with that colour chosen
+  if (p.isVariant) {
+    const parent = state.productsById.get(String(p.parent));
+    if (parent) { state.pdColour[parent.id] = p.id; p = parent; }
+  }
+  const colours = p.variants || [];
+  let chosen = colours.length ? state.productsById.get(String(state.pdColour[p.id] || '')) : null;
+  if (chosen && chosen.parent !== p.id) chosen = null;
+  const current = chosen || p;                 // what the buttons / quantity work on
+  const status = stockStatus(current);
+  const needColour = colours.length && !chosen;
+  const max = needColour ? 0 : Math.max(current.quantity, 0);
+  const shown = chosen && (chosen.image || chosen.sheetImage) ? chosen : p;   // big photo
 
   wrap.innerHTML = `
     <div class="pd-grid">
       <div class="pd-media">
-        <img src="${escapeAttr(imageFor(p))}" ${sheetAttr(p)} alt="${escapeAttr(p.name)}" onerror="imgFallback(this)">
+        <img src="${escapeAttr(imageFor(shown))}" ${sheetAttr(shown)} alt="${escapeAttr(current.name)}" onerror="imgFallback(this)">
       </div>
       <div class="pd-copy">
-        <p class="pd-crumb"><a href="#/shop" data-route="/shop">Shop</a> / <a href="#/shop?cat=${encodeURIComponent(p.category)}" data-route="/shop">${escapeHtml(p.category)}</a></p>
-        <div class="pd-sku">SKU: ${escapeHtml(p.sku || p.id)}</div>
+        <p class="pd-crumb"><a href="#/shop" data-route="/shop">Shop</a> / <a href="#/shop?cat=${encodeURIComponent(p.category || '')}" data-route="/shop">${escapeHtml(p.category || 'Products')}</a></p>
+        <div class="pd-sku">SKU: ${escapeHtml(current.sku || current.id)}</div>
         <h1>${escapeHtml(p.name)}</h1>
         ${p.mandarin ? `<p class="pd-mandarin">${escapeHtml(p.mandarin)}</p>` : ''}
-        <div class="pd-price">${formatPrice(p.price)}</div>
-        <p class="pd-desc">${escapeHtml(p.description)}</p>
-        <span class="pd-stock stock-badge ${status.cls}">${status.label}</span>
+        <div class="pd-price">${formatPrice(current.price)}</div>
+        ${p.description ? `<p class="pd-desc">${escapeHtml(p.description)}</p>` : ''}
+        ${colours.length ? `
+        <div class="colour-picker">
+          <div class="colour-picker-head">
+            <h3>Colours <span class="muted">(${colours.filter(v => v.quantity > 0).length} of ${colours.length} in stock)</span></h3>
+            ${chosen ? `<span class="colour-chosen">Chosen: <strong>${escapeHtml(chosen.colour)}</strong></span>` : `<span class="colour-chosen muted">Pick a colour</span>`}
+          </div>
+          <div class="colour-grid">
+            ${colours.map(v => {
+              const src = v.image || v.sheetImage ? v : p;
+              const out = v.quantity <= 0;
+              return `<button type="button" class="colour-tile${chosen && chosen.id === v.id ? ' selected' : ''}${out ? ' sold-out' : ''}" data-colour="${escapeAttr(v.id)}" title="${escapeAttr(v.sku)}">
+                <span class="colour-img"><img src="${escapeAttr(imageFor(src))}" ${sheetAttr(src)} alt="${escapeAttr(v.colour)}" loading="lazy" onerror="imgFallback(this)">${src === p ? `<span class="colour-tag">${escapeHtml(v.colour.replace(/^Colour\s*/i, ''))}</span>` : ''}</span>
+                <span class="colour-name">${escapeHtml(v.colour)}</span>
+                <span class="colour-qty ${out ? 'out' : (v.quantity <= CONFIG.LOW_STOCK_THRESHOLD ? 'low' : '')}">${out ? 'Sold out' : v.quantity.toLocaleString('en-US') + ' left'}</span>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>` : ''}
+        ${needColour ? '' : `<span class="pd-stock stock-badge ${status.cls}">${status.label}</span>`}
         <div class="qty-row">
           <div class="qty-stepper">
             <button type="button" data-qty-down>&minus;</button>
             <input type="number" id="pdQty" value="1" min="1" max="${max || 1}" ${max ? '' : 'disabled'}>
             <button type="button" data-qty-up>+</button>
           </div>
-          <span class="muted">${max} available</span>
+          <span class="muted">${needColour ? 'Choose a colour first' : max.toLocaleString('en-US') + ' available'}</span>
         </div>
         <div class="pd-actions">
           <button class="btn btn-ghost" id="pdAddCart" ${max ? '' : 'disabled'}>Add to cart</button>
@@ -484,25 +543,17 @@ function renderProductDetail(id) {
       </div>
     </div>`;
 
-  bindRouteLinks(wrap);
+  $$('[data-colour]', wrap).forEach(btn => btn.addEventListener('click', () => {
+    state.pdColour[p.id] = btn.dataset.colour;
+    renderProductDetail(p.id);
+  }));
 
   const qtyInput = $('#pdQty');
-  $('[data-qty-down]', wrap).addEventListener('click', () => {
-    qtyInput.value = Math.max(1, Number(qtyInput.value) - 1);
-  });
-  $('[data-qty-up]', wrap).addEventListener('click', () => {
-    qtyInput.value = Math.min(max, Number(qtyInput.value) + 1);
-  });
-  qtyInput.addEventListener('change', () => {
-    qtyInput.value = clamp(Number(qtyInput.value) || 1, 1, max);
-  });
-
-  $('#pdAddCart').addEventListener('click', () => {
-    addToCart(p.id, Number(qtyInput.value) || 1);
-  });
-  $('#pdBuyNow').addEventListener('click', () => {
-    openCheckout(p.id, Number(qtyInput.value) || 1);
-  });
+  $('[data-qty-down]', wrap).addEventListener('click', () => { qtyInput.value = Math.max(1, Number(qtyInput.value) - 1); });
+  $('[data-qty-up]', wrap).addEventListener('click', () => { qtyInput.value = Math.min(max, Number(qtyInput.value) + 1); });
+  qtyInput.addEventListener('change', () => { qtyInput.value = clamp(Number(qtyInput.value) || 1, 1, max); });
+  $('#pdAddCart').addEventListener('click', () => addToCart(current.id, Number(qtyInput.value) || 1));
+  $('#pdBuyNow').addEventListener('click', () => openCheckout(current.id, Number(qtyInput.value) || 1));
 }
 
 function clamp(n, min, max) { return Math.min(Math.max(n, min), max); }
@@ -643,34 +694,32 @@ function bindCartLineControls(root) {
 
 // ====== INVENTORY =========================================================
 /**
- * Every product in the main inventory (Warehouse tab, table 1), with its
- * picture, stock in the inventory, what open web orders are holding, and
- * what's still available. Refreshed on the same 30-second cycle as the shop.
+ * Every product on the website, with its photo, rate, stock and value. Products that come
+ * in colours have an expand button (▸) that shows each colour's stock underneath.
  */
 function inventoryStatus(p) {
   return p.quantity <= 0 ? 'out' : (p.quantity <= CONFIG.LOW_STOCK_THRESHOLD ? 'low' : 'in');
 }
+function stockOf(p) { return Number.isFinite(p.stock) ? p.stock : p.quantity; }
 
+/** Products after search / filters / sorting. A search that matches a colour keeps its product. */
 function inventoryRows() {
   const f = state.inventoryFilter;
   const q = f.q.toLowerCase();
-  let rows = state.products.map(p => {
-    const stock = Number.isFinite(p.stock) ? p.stock : p.quantity; // older Code.gs has no "stock"
-    return {
-      ...p,
-      stock,
-      reserved: Number(p.reserved) || 0,
-      value: p.price * stock,
-      status: inventoryStatus(p)
-    };
-  });
-  if (q) rows = rows.filter(r =>
-    String(r.sku || r.id).toLowerCase().includes(q) ||
-    String(r.name).toLowerCase().includes(q) ||
-    String(r.mandarin || '').toLowerCase().includes(q) ||
-    String(r.category || '').toLowerCase().includes(q));
+  const hit = r => String(r.sku || r.id).toLowerCase().includes(q) || String(r.name).toLowerCase().includes(q) ||
+    String(r.mandarin || '').toLowerCase().includes(q) || String(r.category || '').toLowerCase().includes(q) ||
+    String(r.colour || '').toLowerCase().includes(q);
+  let rows = state.products.map(p => ({
+    ...p,
+    stock: stockOf(p),
+    value: p.price * stockOf(p),
+    status: inventoryStatus(p),
+    colourHits: q ? (p.variants || []).filter(hit).map(v => v.id) : []
+  }));
+  if (q) rows = rows.filter(r => hit(r) || r.colourHits.length);
   if (f.category !== 'all') rows = rows.filter(r => r.category === f.category);
-  if (f.status !== 'all') rows = rows.filter(r => r.status === f.status);
+  if (f.status !== 'all') rows = rows.filter(r => r.status === f.status ||
+    (r.variants || []).some(v => inventoryStatus(v) === f.status));
 
   const { key, dir } = state.inventorySort;
   const mul = dir === 'asc' ? 1 : -1;
@@ -708,6 +757,44 @@ function updateInventoryStamp() {
   }
 }
 
+const STATUS_LABEL = { in: 'In stock', low: 'Low stock', out: 'Out of stock' };
+
+function inventoryRowHtml(r, opts) {
+  const link = `#/product/${encodeURIComponent(r.id)}`;
+  const colours = r.variants || [];
+  const open = opts.open;
+  const toggle = colours.length
+    ? `<button type="button" class="inv-toggle${open ? ' open' : ''}" data-inv-toggle="${escapeAttr(r.id)}" aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} colours">▸</button>`
+    : '<span class="inv-toggle-space"></span>';
+  return `
+    <tr class="inv-parent${colours.length ? ' has-colours' : ''}${open ? ' open' : ''}">
+      <td class="col-image" data-label="Image"><a href="${link}"><img src="${escapeAttr(imageFor(r))}" ${sheetAttr(r)} alt="${escapeAttr(r.name)}" loading="lazy" onerror="imgFallback(this)"></a></td>
+      <td class="col-code" data-label="Code">${toggle}${escapeHtml(r.sku || r.id)}</td>
+      <td data-label="Category">${escapeHtml(r.category || '—')}</td>
+      <td class="col-name" data-label="Item"><a href="${link}">${escapeHtml(r.name)}</a>${r.isNew ? ' <span class="inv-new">New</span>' : ''}${colours.length ? ` <button type="button" class="inv-colour-count" data-inv-toggle="${escapeAttr(r.id)}">${colours.length} colours</button>` : ''}${r.mandarin ? `<div class="inv-mandarin">${escapeHtml(r.mandarin)}</div>` : ''}</td>
+      <td class="col-num" data-label="Rate">${formatPrice(r.price)}</td>
+      <td class="col-num strong" data-label="Stock QTY">${r.stock.toLocaleString('en-US')}</td>
+      <td class="col-num" data-label="Value">${formatPrice(r.value)}</td>
+      <td data-label="Status"><span class="inv-status ${r.status}">${STATUS_LABEL[r.status]}</span></td>
+    </tr>`;
+}
+
+function inventoryColourHtml(v, parent, highlight) {
+  const st = inventoryStatus(v), stock = stockOf(v);
+  const src = v.image || v.sheetImage ? v : parent;
+  return `
+    <tr class="inv-child${highlight ? ' hit' : ''}">
+      <td class="col-image" data-label="Image"><a href="#/product/${encodeURIComponent(v.id)}"><img src="${escapeAttr(imageFor(src))}" ${sheetAttr(src)} alt="${escapeAttr(v.colour)}" loading="lazy" onerror="imgFallback(this)"></a></td>
+      <td class="col-code" data-label="Code"><span class="inv-branch">└</span>${escapeHtml(v.sku)}</td>
+      <td data-label="Category"></td>
+      <td class="col-name" data-label="Colour">${escapeHtml(v.colour)}</td>
+      <td class="col-num" data-label="Rate">${formatPrice(v.price)}</td>
+      <td class="col-num strong" data-label="Stock QTY">${stock.toLocaleString('en-US')}</td>
+      <td class="col-num" data-label="Value">${formatPrice(v.price * stock)}</td>
+      <td data-label="Status"><span class="inv-status ${st}">${STATUS_LABEL[st]}</span></td>
+    </tr>`;
+}
+
 function renderInventory() {
   const body = $('#inventoryBody');
   if (!state.lastFetch) {
@@ -721,17 +808,17 @@ function renderInventory() {
   $('#inventoryEmpty').hidden = all.length !== 0;
   $('#inventoryTable').style.display = all.length ? '' : 'none';
 
-  // ---- summary cards (always for the whole inventory, not just the filtered rows) ----
+  // ---- summary cards (whole inventory; a product's own stock line counts, not its colours twice) ----
   const sum = (list, f) => list.reduce((s, r) => s + f(r), 0);
-  const stockOf = p => (Number.isFinite(p.stock) ? p.stock : p.quantity);
   const totalUnits = sum(all, stockOf);
   const totalValue = sum(all, p => p.price * stockOf(p));
   const outCount = all.filter(p => inventoryStatus(p) === 'out').length;
   const lowCount = all.filter(p => inventoryStatus(p) === 'low').length;
+  const colourCount = sum(all, p => (p.variants || []).length);
 
   $('#inventorySummary').innerHTML = `
-    <div class="summary-card"><span class="num">${all.length}</span><span class="label">Products</span></div>
-    <div class="summary-card"><span class="num">${totalUnits.toLocaleString('en-IN')}</span><span class="label">Units in stock</span></div>
+    <div class="summary-card"><span class="num">${all.length}</span><span class="label">Products${colourCount ? ` · ${colourCount} colours` : ''}</span></div>
+    <div class="summary-card"><span class="num">${totalUnits.toLocaleString('en-US')}</span><span class="label">Units in stock</span></div>
     <div class="summary-card"><span class="num">${formatPrice(totalValue)}</span><span class="label">Stock value</span></div>
     <div class="summary-card ${lowCount ? 'warn' : ''}"><span class="num">${lowCount}</span><span class="label">Low stock (≤ ${CONFIG.LOW_STOCK_THRESHOLD})</span></div>
     <div class="summary-card ${outCount ? 'warn' : ''}"><span class="num">${outCount}</span><span class="label">Out of stock</span></div>`;
@@ -740,33 +827,36 @@ function renderInventory() {
     ? `Showing ${rows.length} of ${all.length} products`
     : `Showing all ${all.length} products`;
 
-  // ---- table body ----
+  const anyColours = all.some(p => (p.variants || []).length);
+  const expandBtn = $('#inventoryExpandAll');
+  if (expandBtn) {
+    expandBtn.hidden = !anyColours;
+    const allOpen = all.filter(p => (p.variants || []).length).every(p => state.inventoryOpen.has(String(p.id)));
+    expandBtn.textContent = allOpen ? 'Collapse all colours' : 'Expand all colours';
+  }
+
+  // ---- table body: product rows, each followed by its colours when expanded ----
   body.innerHTML = rows.length ? rows.map(r => {
-    const status = { in: 'In stock', low: 'Low stock', out: 'Out of stock' }[r.status];
-    const link = `#/product/${encodeURIComponent(r.id)}`;
-    return `
-    <tr>
-      <td class="col-image" data-label="Image"><a href="${link}"><img src="${escapeAttr(imageFor(r))}" ${sheetAttr(r)} alt="${escapeAttr(r.name)}" loading="lazy" onerror="imgFallback(this)"></a></td>
-      <td class="col-code" data-label="Code">${escapeHtml(r.sku || r.id)}</td>
-      <td data-label="Category">${escapeHtml(r.category || '—')}</td>
-      <td class="col-name" data-label="Item"><a href="${link}">${escapeHtml(r.name)}</a>${r.isNew ? ' <span class="inv-new">New</span>' : ''}${r.mandarin ? `<div class="inv-mandarin">${escapeHtml(r.mandarin)}</div>` : ''}</td>
-      <td class="col-num" data-label="Rate">${formatPrice(r.price)}</td>
-      <td class="col-num strong" data-label="Stock QTY">${r.stock.toLocaleString('en-IN')}</td>
-      <td class="col-num" data-label="Value">${formatPrice(r.value)}</td>
-      <td data-label="Status"><span class="inv-status ${r.status}">${status}</span></td>
-    </tr>`;
+    const open = state.inventoryOpen.has(String(r.id)) || r.colourHits.length > 0;
+    let html = inventoryRowHtml(r, { open });
+    if (open) {
+      const f = state.inventoryFilter.status;
+      html += (r.variants || [])
+        .filter(v => f === 'all' || inventoryStatus(v) === f || inventoryStatus(r) === f)
+        .map(v => inventoryColourHtml(v, r, r.colourHits.indexOf(v.id) !== -1)).join('');
+    }
+    return html;
   }).join('') : `<tr><td colspan="8" class="inv-loading">No products match these filters.</td></tr>`;
 
   const fUnits = sum(rows, r => r.stock), fValue = sum(rows, r => r.value);
   $('#inventoryFoot').innerHTML = rows.length ? `
     <tr>
       <td colspan="5" data-label="">${filtered ? 'Totals (filtered)' : 'Totals'}</td>
-      <td class="col-num" data-label="Stock QTY">${fUnits.toLocaleString('en-IN')}</td>
+      <td class="col-num" data-label="Stock QTY">${fUnits.toLocaleString('en-US')}</td>
       <td class="col-num" data-label="Value">${formatPrice(fValue)}</td>
       <td></td>
     </tr>` : '';
 
-  // reflect current sort in header
   $$('#inventoryTable thead th').forEach(th => {
     th.classList.toggle('sorted', th.dataset.sort === state.inventorySort.key);
     th.classList.toggle('asc', th.dataset.sort === state.inventorySort.key && state.inventorySort.dir === 'asc');
@@ -774,15 +864,25 @@ function renderInventory() {
   updateInventoryStamp();
 }
 
+function toggleInventoryColours(id) {
+  id = String(id);
+  if (state.inventoryOpen.has(id)) state.inventoryOpen.delete(id); else state.inventoryOpen.add(id);
+  renderInventory();
+}
+function toggleAllInventoryColours() {
+  const withColours = state.products.filter(p => (p.variants || []).length).map(p => String(p.id));
+  const allOpen = withColours.every(id => state.inventoryOpen.has(id));
+  state.inventoryOpen = new Set(allOpen ? [] : withColours);
+  renderInventory();
+}
+
 function exportInventoryCsv() {
-  const rows = inventoryRows();
-  const header = ['Code', 'Category', 'Item', 'Mandarin', 'Rate', 'Stock QTY', 'Value', 'Status', 'Image'];
+  const header = ['Code', 'Colour of', 'Category', 'Item / Colour', 'Mandarin', `Rate (${CONFIG.CURRENCY_PREFIX.trim()})`, 'Stock QTY', 'Value', 'Status'];
   const lines = [header.join(',')];
-  rows.forEach(r => {
-    const cells = [r.sku || r.id, r.category, r.name, r.mandarin || '', r.price, r.stock, r.value, r.status,
-      /^https?:/i.test(r.image || '') ? r.image : (r.sheetImage ? 'picture in sheet' : '')]
-      .map(v => `"${String(v).replace(/"/g, '""')}"`);
-    lines.push(cells.join(','));
+  const add = cells => lines.push(cells.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+  inventoryRows().forEach(r => {
+    add([r.sku || r.id, '', r.category, r.name, r.mandarin || '', r.price, r.stock, r.value, r.status]);
+    (r.variants || []).forEach(v => add([v.sku, r.sku, r.category, v.colour, v.mandarin || '', v.price, stockOf(v), v.price * stockOf(v), inventoryStatus(v)]));
   });
   const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -953,6 +1053,11 @@ function bindGlobalUI() {
   });
 
   $('#checkoutClose').addEventListener('click', hideModal);
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if ($('#checkoutModal').classList.contains('open')) hideModal();
+    closeCartDrawer(); closeMobileMenu();
+  });
   $('#modalScrim').addEventListener('click', hideModal);
   $('#checkoutForm').addEventListener('submit', submitCheckout);
   $('#successClose').addEventListener('click', () => { hideModal(); navigate('/shop'); });
@@ -980,6 +1085,8 @@ function bindGlobalUI() {
   $('#invCategory').addEventListener('change', e => { state.inventoryFilter.category = e.target.value; renderInventory(); });
   $('#invStatus').addEventListener('change', e => { state.inventoryFilter.status = e.target.value; renderInventory(); });
   $('#inventoryExport').addEventListener('click', exportInventoryCsv);
+  const expandAll = $('#inventoryExpandAll');
+  if (expandAll) expandAll.addEventListener('click', toggleAllInventoryColours);
 
   renderCartBadge();
 }
@@ -991,6 +1098,9 @@ function globalClickRouter(e) {
 
   const prodLink = e.target.closest('[data-route-product]');
   if (prodLink) { /* anchor handles navigation */ }
+
+  const invToggle = e.target.closest('[data-inv-toggle]');
+  if (invToggle) { e.preventDefault(); toggleInventoryColours(invToggle.dataset.invToggle); return; }
 
   const addBtn = e.target.closest('[data-add-cart]');
   if (addBtn && !addBtn.disabled) { addToCart(addBtn.dataset.addCart, 1); }

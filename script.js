@@ -13,7 +13,7 @@ const CONFIG = {
   // Paste your Apps Script Web App /exec URL here after deploying Code.gs
   API_URL: 'https://script.google.com/macros/s/AKfycbz5yOMD8mvsn8j8guj56Tn-Iq5BKlpBIW9vao7N7hGIlsQCFU2n0i_g1QmjARu36c5r/exec',
   REFRESH_MS: 30000,      // background product refresh interval
-  CURRENCY_PREFIX: 'NT$ ', // all prices are New Taiwan Dollars
+  CURRENCY_PREFIX: 'TWD ', // all prices are Taiwan Dollars (TWD)
   LOW_STOCK_THRESHOLD: 5,
   SNAPSHOT_KEY: 'baccabiu_products_v2'   // last product list, kept in the browser for an instant start
 };

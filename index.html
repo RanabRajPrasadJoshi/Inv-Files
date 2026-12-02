@@ -1,370 +1,323 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<link rel="icon" type="image/png" href="favicon.png">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Baccabi'u - the charm of texture</title>
-<meta name="description" content="Small-batch, hand-felted wool bags, homeware and accessories. Made slowly, in limited quantities, and shipped from our studio.">
-
-<!-- Open Graph -->
-<meta property="og:title" content="Baccabi'u - the charm of texture">
-<meta property="og:description" content="Small-batch, hand-felted wool bags, homeware and accessories.">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>子織 Baccabiu – 羊毛氈手作 · Handmade Felt</title>
+<meta name="description" content="子織 Baccabiu is a cross-domain craft brand born in Taiwan and shaped in Nepal, blending design aesthetics with handmade craftsmanship.">
+<meta name="theme-color" content="#FAF8F5">
+<meta property="og:title" content="子織 Baccabiu – Handmade Felt">
+<meta property="og:description" content="Born in Taiwan, shaped in Nepal. Hand-felted wool goods.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://images.unsplash.com/photo-1615486364324-2f0b1af0be27?w=1200">
+<link rel="icon" type="image/png" href="static/logo.png">
 
-<!-- open the connections to the product server early: the first products arrive sooner -->
+<!-- open the connections to the product server early -->
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;1,9..144,500&family=Karla:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+TC:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-<!-- ============ SKIP LINK ============ -->
-<a class="skip-link" href="#main">Skip to content</a>
+<!-- felt background (wool balls that drift and move away from the cursor) + a yarn cursor -->
+<canvas id="feltCanvas" aria-hidden="true"></canvas>
+<div class="felt-grain" aria-hidden="true"></div>
+<div id="loader" class="loader" aria-hidden="true"><span class="loader-ball"></span></div>
 
 <!-- ============ HEADER ============ -->
 <header class="site-header" id="siteHeader">
-  <div class="header-row wrap">
-    <button class="hamburger" id="hamburgerBtn" aria-label="Open menu" aria-expanded="false">
-      <span></span><span></span><span></span>
-    </button>
-
-    <a href="#/home" class="logo" data-route="/home">
-      <span class="logo-mark" aria-hidden="true">
-        <img src="favicon.png" alt="" style="width: 32px; height: 42px; object-fit: contain;">
-      </span>
-      <span class="logo-text">Baccabi'u</span>
+  <div class="wrap header-row">
+    <a class="brand" href="#/" aria-label="Baccabiu home">
+      <img src="static/logo.png" alt="" class="brand-logo">
+      <span class="brand-text"><span class="brand-zh">子織</span><span class="brand-en">Baccabiu</span></span>
     </a>
-
-    <nav class="main-nav" id="mainNav" aria-label="Primary">
-      <a href="#/home" data-route="/home">Home</a>
-      <a href="#/shop" data-route="/shop">Shop</a>
-      <a href="#/inventory" data-route="/inventory">Inventory</a>
-      <a href="#/about" data-route="/about">About</a>
-      <a href="#/contact" data-route="/contact">Contact</a>
+    <nav class="main-nav" id="mainNav" aria-label="Main">
+      <a href="#/" data-route="home" data-i18n="nav.home">首頁</a>
+      <a href="#/shop" data-route="shop" data-i18n="nav.shop">商品</a>
+      <a href="#/inventory" data-route="inventory" data-i18n="nav.inventory">庫存</a>
+      <a href="#/" data-scroll="story" data-i18n="nav.story">品牌故事</a>
+      <a href="#/" data-scroll="services" data-i18n="nav.services">合作服務</a>
     </nav>
-
     <div class="header-actions">
-      <button class="icon-btn" id="searchToggle" aria-label="Search products">
-        <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="21" y1="21" x2="16.65" y2="16.65" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <button class="icon-btn" id="searchBtn" aria-label="Search">
+        <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
-      <button class="icon-btn cart-btn" id="cartToggle" aria-label="Open cart">
-        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 3h2l2.4 12.4a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21 8H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="21" r="1.5" fill="currentColor"/><circle cx="18" cy="21" r="1.5" fill="currentColor"/></svg>
-        <span class="cart-count" id="cartCount">0</span>
-      </button>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button data-lang="zh" class="active">中</button><span>|</span><button data-lang="en">En</button>
+      </div>
+      <button class="icon-btn burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
     </div>
   </div>
-
-  <!-- expandable search bar -->
-  <div class="search-bar" id="searchBar">
-    <div class="wrap search-bar-inner">
-      <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="21" y1="21" x2="16.65" y2="16.65" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input type="search" id="searchInput" placeholder="Search by name, ID, category or description…" aria-label="Search products">
-      <button id="searchClose" aria-label="Close search">&times;</button>
+  <div class="search-drawer" id="searchDrawer">
+    <div class="wrap">
+      <input type="search" id="globalSearch" data-i18n-ph="search.placeholder" placeholder="搜尋商品名稱、編號或分類…" autocomplete="off">
     </div>
   </div>
 </header>
-
-<!-- mobile menu -->
-<div class="mobile-menu" id="mobileMenu">
-  <a href="#/home" data-route="/home">Home</a>
-  <a href="#/shop" data-route="/shop">Shop</a>
-  <a href="#/inventory" data-route="/inventory">Inventory</a>
-  <a href="#/about" data-route="/about">About</a>
-  <a href="#/contact" data-route="/contact">Contact</a>
+<div class="mobile-nav" id="mobileNav">
+  <a href="#/" data-i18n="nav.home">首頁</a>
+  <a href="#/shop" data-i18n="nav.shop">商品</a>
+  <a href="#/inventory" data-i18n="nav.inventory">庫存</a>
+  <a href="#/" data-scroll="story" data-i18n="nav.story">品牌故事</a>
+  <a href="#/" data-scroll="services" data-i18n="nav.services">合作服務</a>
 </div>
-<div class="scrim" id="scrim"></div>
 
 <main id="main">
 
-  <!-- ============ HOME VIEW ============ -->
-  <section class="view" id="view-home" data-view="home">
+  <!-- ===================== HOME ===================== -->
+  <section class="view" id="view-home">
 
     <section class="hero">
-      <div class="hero-fibers" aria-hidden="true"></div>
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">Hand-felted, one batch at a time</p>
-          <h1>Wool, worked <em>by hand</em>,<br>into things worth keeping.</h1>
-          <p class="hero-sub">Every piece starts as raw fleece and is wet-felted in small batches — no two are perfectly identical, which is exactly the point.</p>
-          <div class="hero-ctas">
-            <a href="#/shop" class="btn btn-primary" data-route="/shop">Shop the collection</a>
-            <a href="#/about" class="btn btn-ghost" data-route="/about">Our process</a>
+          <p class="kicker reveal" data-i18n="hero.kicker">誕生於台灣 · 成形於尼泊爾</p>
+          <h1 class="hero-title reveal">
+            <span class="line" data-i18n="hero.title1">一團羊毛，</span>
+            <span class="line accent" data-i18n="hero.title2">慢慢氈出溫度。</span>
+          </h1>
+          <p class="hero-sub reveal" data-i18n="hero.sub">子織 Baccabiu 是誕生於台灣、在尼泊爾成形的跨域工藝品牌，結合設計美學與手作工藝。</p>
+          <div class="hero-ctas reveal">
+            <a href="#/shop" class="btn btn-felt" data-i18n="hero.cta1">逛逛商品</a>
+            <a href="#/" data-scroll="story" class="btn btn-ghost" data-i18n="hero.cta2">品牌故事</a>
           </div>
         </div>
-        <div class="hero-art" aria-hidden="true">
-          <img src="materials.jpg" alt="Stack of hand-felted wool sheets in teal, green and earth tones" loading="eager">
-          <span class="hero-tag">
-            <svg viewBox="0 0 60 34" class="tag-shape"><path d="M2 4a4 4 0 0 1 4-4h48a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4Z"/><circle cx="12" cy="17" r="3.5" class="tag-hole"/></svg>
-            <span class="tag-text">100% wool</span>
-          </span>
+        <div class="hero-art reveal" aria-hidden="true">
+          <div class="hero-photo" data-parallax="0.12"><img src="static/wool.jpg" alt=""></div>
+          <div class="hero-badge" data-parallax="-0.2"><span>100%</span><small data-i18n="hero.badge">羊毛手作</small></div>
+          <div class="hero-photo small" data-parallax="0.25"><img src="static/buddha.jpg" alt=""></div>
         </div>
       </div>
-      <svg class="felt-edge" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20 Q 30 0 60 20 T 120 20 T 180 20 T 240 20 T 300 20 T 360 20 T 420 20 T 480 20 T 540 20 T 600 20 T 660 20 T 720 20 T 780 20 T 840 20 T 900 20 T 960 20 T 1020 20 T 1080 20 T 1140 20 T 1200 20 V40 H0 Z"/></svg>
+      <a class="scroll-hint" href="#/" data-scroll="marquee"><span data-i18n="hero.scroll">向下滑動</span><i></i></a>
     </section>
 
-    <section class="section categories-strip">
-      <div class="wrap">
-        <div class="section-head">
-          <h2>Shop by category</h2>
-        </div>
-        <div class="cat-scroll" id="categoryStrip"><!-- injected --></div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="section-head">
-          <h2>Featured pieces</h2>
-          <a href="#/shop?featured=1" data-route="/shop" class="text-link">View all →</a>
-        </div>
-        <div class="product-grid" id="featuredGrid"><!-- injected --></div>
-      </div>
-    </section>
-
-    <section class="section promo">
-      <div class="wrap promo-inner">
-        <div class="promo-copy">
-          <p class="eyebrow">Studio note</p>
-          <h2>Small stock, on purpose.</h2>
-          <p>We felt in short runs so quality never gets rushed. When a piece is gone, it's gone — restocks are announced, never guaranteed.</p>
-          <a href="#/shop" class="btn btn-primary" data-route="/shop">Browse what's left</a>
-        </div>
-        <img src="Buddha.png" alt="Hand-felted Buddha figures on a wooden table" loading="lazy">
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="section-head">
-          <h2>Just added</h2>
-          <a href="#/shop?new=1" data-route="/shop" class="text-link">View all →</a>
-        </div>
-        <div class="product-grid" id="newGrid"><!-- injected --></div>
-      </div>
-    </section>
-
-  </section>
-
-  <!-- ============ SHOP VIEW ============ -->
-  <section class="view" id="view-shop" data-view="shop">
-    <div class="wrap shop-head">
-      <h1>Shop</h1>
-      <p class="muted" id="shopResultCount">Loading products…</p>
+    <div class="marquee" id="marquee" aria-hidden="true">
+      <div class="marquee-track" id="marqueeTrack"></div>
     </div>
 
-    <div class="wrap shop-layout">
-      <aside class="filters" id="filters">
-        <div class="filter-group">
-          <h3>Category</h3>
-          <div id="filterCategory" class="filter-options"><!-- injected --></div>
+    <section class="section story" id="story">
+      <div class="wrap story-grid">
+        <div class="story-img reveal">
+          <img src="static/wool.jpg" alt="" data-parallax="0.06">
+          <span class="stitch-frame"></span>
         </div>
-        <div class="filter-group">
-          <h3>Availability</h3>
-          <label class="check"><input type="checkbox" id="filterInStock"> In stock only</label>
-          <label class="check"><input type="checkbox" id="filterFeatured"> Featured only</label>
+        <div class="story-copy">
+          <p class="kicker reveal" data-i18n="story.kicker">品牌故事</p>
+          <h2 class="reveal" data-i18n="story.title">從一團羊毛開始</h2>
+          <p class="reveal" data-i18n="story.p1">每件作品都從原毛開始，在尼泊爾的工坊以雙手氈製，在台灣完成設計。</p>
+          <p class="reveal" data-i18n="story.p2">因為是手作，每一件的顏色與形狀都略有不同——這正是質感的魅力。</p>
+          <div class="story-stats reveal">
+            <div><b data-count="products">0</b><span data-i18n="story.stat1">款作品</span></div>
+            <div><b data-count="colours">0</b><span data-i18n="story.stat2">種顏色</span></div>
+            <div><b>2</b><span data-i18n="story.stat3">個國家的手</span></div>
+          </div>
         </div>
-        <div class="filter-group">
-          <h3>Sort by</h3>
-          <select id="sortSelect">
-            <option value="default">Featured</option>
-            <option value="price-asc">Price: low to high</option>
-            <option value="price-desc">Price: high to low</option>
-            <option value="name-asc">Name: A–Z</option>
-          </select>
-        </div>
-        <button class="btn btn-ghost small" id="clearFilters">Clear filters</button>
-      </aside>
+      </div>
+    </section>
 
-      <div class="shop-main">
-        <div class="product-grid" id="shopGrid"><!-- injected --></div>
-        <p class="empty-state" id="shopEmpty" hidden>No pieces match those filters — try widening your search.</p>
+    <section class="section process">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker" data-i18n="process.kicker">手作過程</p>
+          <h2 data-i18n="process.title">一件羊毛氈的誕生</h2>
+        </div>
+        <ol class="process-steps" id="processSteps">
+          <li class="reveal"><span class="step-ball b1"></span><h3 data-i18n="process.s1t">選毛</h3><p data-i18n="process.s1">柔軟羊毛，染上溫暖色彩</p></li>
+          <li class="reveal"><span class="step-ball b2"></span><h3 data-i18n="process.s2t">氈化</h3><p data-i18n="process.s2">水、皂與耐心的雙手</p></li>
+          <li class="reveal"><span class="step-ball b3"></span><h3 data-i18n="process.s3t">塑形</h3><p data-i18n="process.s3">塑造成每一個可愛的角色</p></li>
+          <li class="reveal"><span class="step-ball b4"></span><h3 data-i18n="process.s4t">完成</h3><p data-i18n="process.s4">細心檢查，溫柔包裝</p></li>
+        </ol>
+        <div class="process-line"><span id="processFill"></span></div>
+      </div>
+    </section>
+
+    <section class="section featured">
+      <div class="wrap">
+        <div class="section-head row reveal">
+          <div>
+            <p class="kicker" data-i18n="featured.kicker">精選</p>
+            <h2 data-i18n="featured.title">人氣作品</h2>
+          </div>
+          <div class="rail-arrows">
+            <button class="round-btn" data-rail="-1" aria-label="Previous">‹</button>
+            <button class="round-btn" data-rail="1" aria-label="Next">›</button>
+          </div>
+        </div>
+      </div>
+      <div class="rail" id="featuredRail"></div>
+    </section>
+
+    <section class="section categories">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker" data-i18n="cats.kicker">分類</p>
+          <h2 data-i18n="cats.title">依分類選購</h2>
+        </div>
+        <div class="cat-grid" id="catGrid"></div>
+      </div>
+    </section>
+
+    <section class="section newest">
+      <div class="wrap">
+        <div class="section-head row reveal">
+          <div>
+            <p class="kicker" data-i18n="new.kicker">新品</p>
+            <h2 data-i18n="new.title">新品上架</h2>
+          </div>
+          <a href="#/shop?sort=new" class="text-link" data-i18n="common.viewAll">查看全部 →</a>
+        </div>
+        <div class="product-grid" id="newGrid"></div>
+      </div>
+    </section>
+
+    <section class="section services" id="services">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker" data-i18n="services.kicker">與我們合作</p>
+          <h2 data-i18n="services.title">子織的四種服務</h2>
+        </div>
+        <div class="service-grid">
+          <a class="service-card reveal" href="https://baccabiu.com/b2b"><span class="svc-ball s1"></span><h3>商務客製 <small>Custom Projects</small></h3><p data-i18n="services.s1">全新設計開發、現有設計修改、材料協作開發。</p><span class="arrow">→</span></a>
+          <a class="service-card reveal" href="https://baccabiu.com/catalog"><span class="svc-ball s2"></span><h3>選品批發 <small>Curated Wholesale</small></h3><p data-i18n="services.s2">為您的店鋪挑選尼泊爾手作羊毛氈選品。</p><span class="arrow">→</span></a>
+          <a class="service-card reveal" href="https://baccabiu.com/conceputal-goods"><span class="svc-ball s3"></span><h3>概念商品 <small>Conceptual Goods</small></h3><p data-i18n="services.s3">設計美學與手作工藝相遇的概念作品。</p><span class="arrow">→</span></a>
+          <a class="service-card reveal" href="https://baccabiu.com/materials-workshop"><span class="svc-ball s4"></span><h3>材料教育 <small>Material Workshops</small></h3><p data-i18n="services.s4">羊毛氈材料與手作課程。</p><span class="arrow">→</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section closing">
+      <div class="wrap closing-inner reveal">
+        <h2 data-i18n="closing.title">想把一件帶回家嗎？</h2>
+        <p data-i18n="closing.text">線上訂購即將開放。現在可透過 Pinkoi 商店選購，或在 Instagram 私訊我們。</p>
+        <div class="hero-ctas center">
+          <a class="btn btn-felt" href="https://www.pinkoi.com/store/baccabiu" target="_blank" rel="noopener" data-i18n="buy.pinkoi">前往 Pinkoi 商店</a>
+          <a class="btn btn-ghost" href="https://www.instagram.com/baccabiu/" target="_blank" rel="noopener">Instagram</a>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ===================== SHOP ===================== -->
+  <section class="view" id="view-shop">
+    <div class="wrap page-head">
+      <p class="kicker" data-i18n="shop.kicker">子織選物</p>
+      <h1 data-i18n="shop.title">羊毛氈選物</h1>
+      <p class="muted" id="shopCount"></p>
+    </div>
+    <div class="wrap shop-tools">
+      <div class="chips" id="shopChips"></div>
+      <div class="shop-tools-row">
+        <input type="search" id="shopSearch" data-i18n-ph="search.placeholder" placeholder="搜尋商品名稱、編號或分類…">
+        <label class="toggle"><input type="checkbox" id="shopInStock"><span data-i18n="shop.inStock">只看有現貨</span></label>
+        <select id="shopSort">
+          <option value="rec" data-i18n="sort.rec">推薦排序</option>
+          <option value="new" data-i18n="sort.new">新品優先</option>
+          <option value="priceAsc" data-i18n="sort.priceAsc">價格：低到高</option>
+          <option value="priceDesc" data-i18n="sort.priceDesc">價格：高到低</option>
+          <option value="name" data-i18n="sort.name">名稱</option>
+        </select>
       </div>
     </div>
-  </section>
-
-  <!-- ============ PRODUCT DETAIL VIEW ============ -->
-  <section class="view" id="view-product" data-view="product">
-    <div class="wrap" id="productDetail"><!-- injected --></div>
-  </section>
-
-  <!-- ============ CART VIEW ============ -->
-  <section class="view" id="view-cart" data-view="cart">
     <div class="wrap">
-      <h1>Your cart</h1>
-      <div id="cartView"><!-- injected --></div>
+      <div class="product-grid" id="shopGrid"></div>
+      <p class="empty" id="shopEmpty" hidden data-i18n="shop.empty">找不到符合的商品，換個關鍵字試試。</p>
     </div>
   </section>
 
-  <!-- ============ INVENTORY VIEW ============ -->
-  <section class="view" id="view-inventory" data-view="inventory">
-    <div class="wrap inventory-head">
+  <!-- ===================== PRODUCT ===================== -->
+  <section class="view" id="view-product">
+    <div class="wrap" id="productPage"></div>
+  </section>
+
+  <!-- ===================== INVENTORY ===================== -->
+  <section class="view" id="view-inventory">
+    <div class="wrap page-head inv-head">
       <div>
-        <h1>Inventory</h1>
-        <p class="muted" id="inventoryUpdated">Loading live stock…</p>
+        <p class="kicker" data-i18n="inv.kicker">即時庫存</p>
+        <h1 data-i18n="inv.title">庫存一覽</h1>
+        <p class="muted" id="invStamp"></p>
       </div>
-      <div class="inventory-head-actions">
-        <button class="btn btn-ghost small" id="inventoryExpandAll" hidden>Expand all colours</button>
-        <button class="btn btn-ghost small" id="inventoryRefresh">Refresh now</button>
-        <button class="btn btn-primary small" id="inventoryExport">Export CSV</button>
+      <div class="inv-actions">
+        <button class="btn btn-ghost small" id="invExpandAll" data-i18n="inv.expandAll">展開所有顏色</button>
+        <button class="btn btn-ghost small" id="invRefresh" data-i18n="inv.refresh">重新整理</button>
+        <button class="btn btn-felt small" id="invExport" data-i18n="inv.export">匯出 CSV</button>
       </div>
     </div>
-
-    <div class="wrap inventory-summary" id="inventorySummary"><!-- injected --></div>
-
-    <div class="wrap inventory-tools">
-      <input type="search" id="invSearch" placeholder="Search code, item or category…" aria-label="Search inventory">
-      <select id="invCategory" aria-label="Filter by category"><option value="all">All categories</option></select>
-      <select id="invStatus" aria-label="Filter by stock status">
-        <option value="all">All stock levels</option>
-        <option value="in">In stock</option>
-        <option value="low">Low stock</option>
-        <option value="out">Out of stock</option>
+    <div class="wrap inv-summary" id="invSummary"></div>
+    <div class="wrap inv-tools">
+      <input type="search" id="invSearch" data-i18n-ph="inv.search" placeholder="搜尋編號、名稱或分類…">
+      <select id="invCat"></select>
+      <select id="invStatus">
+        <option value="all" data-i18n="inv.allStatus">所有庫存狀態</option>
+        <option value="in" data-i18n="stock.in">現貨</option>
+        <option value="low" data-i18n="stock.lowShort">庫存不多</option>
+        <option value="out" data-i18n="stock.out">已售完</option>
       </select>
-      <span class="muted inv-count" id="inventoryCount"></span>
+      <span class="muted" id="invCount"></span>
     </div>
-
-    <div class="wrap inventory-table-wrap">
-      <div class="table-scroll">
-        <table class="inventory-table" id="inventoryTable">
-          <thead>
-            <tr>
-              <th data-sort="image" class="col-image">Image</th>
-              <th data-sort="sku">Code</th>
-              <th data-sort="category">Category</th>
-              <th data-sort="name">Item</th>
-              <th data-sort="price" class="col-num">Rate</th>
-              <th data-sort="stock" class="col-num" title="2026 Stock in the Warehouse">Stock QTY</th>
-              <th data-sort="value" class="col-num">Value</th>
-              <th data-sort="status">Status</th>
-            </tr>
-          </thead>
-          <tbody id="inventoryBody"><tr><td colspan="8" class="inv-loading">Loading inventory…</td></tr></tbody>
-          <tfoot id="inventoryFoot"><!-- injected --></tfoot>
+    <div class="wrap">
+      <div class="inv-table-wrap">
+        <table class="inv-table" id="invTable">
+          <thead><tr>
+            <th data-sort="img" class="c-img" data-i18n="inv.col.img">圖片</th>
+            <th data-sort="sku" data-i18n="inv.col.sku">編號</th>
+            <th data-sort="cat" data-i18n="inv.col.cat">分類</th>
+            <th data-sort="name" data-i18n="inv.col.name">商品</th>
+            <th data-sort="price" class="num" data-i18n="inv.col.price">售價</th>
+            <th data-sort="stock" class="num" data-i18n="inv.col.stock">庫存</th>
+            <th data-sort="value" class="num" data-i18n="inv.col.value">庫存價值</th>
+            <th data-sort="status" data-i18n="inv.col.status">狀態</th>
+          </tr></thead>
+          <tbody id="invBody"></tbody>
+          <tfoot id="invFoot"></tfoot>
         </table>
       </div>
-      <p class="empty-state" id="inventoryEmpty" hidden>No products found — check the Warehouse tab link in Code.gs and API_URL in script.js.</p>
     </div>
   </section>
-
-  <!-- ============ ABOUT VIEW ============ -->
-  <section class="view" id="view-about" data-view="about">
-    <div class="wrap narrow prose-page">
-      <p class="eyebrow">About the studio</p>
-      <h1>Made by hand, from raw fleece up.</h1>
-      <p>Baccabi&#39;u is a two-person studio working entirely with wet-felting: layering raw wool fibre, then working it with water, soap and pressure until it locks into cloth. No looms, no knitting needles — just hands, time, and a lot of hot water.</p>
-      <p>Every piece on this site is felted in the quantity shown in our workshop log, which is also what powers the stock counts you see while shopping. When something sells out, it's genuinely out — we don't hold back reserve stock.</p>
-      <p>We dye small batches ourselves using low-impact, plant and acid dyes, which is part of why colours vary slightly piece to piece. We think that's a feature of handmade goods, not a flaw.</p>
-    </div>
-  </section>
-
-  <!-- ============ CONTACT VIEW ============ -->
-  <section class="view" id="view-contact" data-view="contact">
-    <div class="wrap narrow prose-page">
-      <p class="eyebrow">Get in touch</p>
-      <h1>Questions about an order, a custom piece, or wholesale?</h1>
-      <p>Email us any time at <a href="mailto:baccabiu@gmail.com">baccabiu@gmail.com</a> and we'll reply within a couple of days. For order-specific questions, please include your Order ID.</p>
-      <div class="contact-cards">
-        <div class="contact-card">
-          <h3>Email</h3>
-          <p><a href="mailto:baccabiu@gmail.com">baccabiu@gmail.com</a></p>
-        </div>
-        <div class="contact-card">
-          <h3>Studio</h3>
-          <p>Open by appointment — message us to arrange a visit.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
 </main>
 
 <!-- ============ FOOTER ============ -->
 <footer class="site-footer">
+  <svg class="footer-wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 C 120 0 240 60 360 30 S 600 0 720 30 S 960 60 1080 30 S 1320 0 1440 30 V60 H0Z"/></svg>
   <div class="wrap footer-grid">
-    <div>
-      <span class="logo-text footer-logo">Baccabi&#39;u</span>
-      <p class="muted">Small-batch hand-felted wool goods, made and shipped from our studio.</p>
+    <div class="footer-brand">
+      <img src="static/logo.png" alt="" class="footer-logo">
+      <p class="footer-name">子織 Baccabiu</p>
+      <p class="muted" data-i18n="footer.tag">誕生於台灣 · 成形於尼泊爾</p>
     </div>
     <div>
-      <h4>Shop</h4>
-      <a href="#/shop" data-route="/shop">All products</a>
-      <a href="#/shop?featured=1" data-route="/shop">Featured</a>
-      <a href="#/shop?new=1" data-route="/shop">New arrivals</a>
+      <h4 data-i18n="footer.company">公司資訊 | Company Information</h4>
+      <p>BACCABIU INTERNATIONAL LTD.</p>
+      <p>子織國際有限公司 | 統編 90379004</p>
     </div>
     <div>
-      <h4>Studio</h4>
-      <a href="#/about" data-route="/about">About</a>
-      <a href="#/contact" data-route="/contact">Contact</a>
+      <h4 data-i18n="footer.hours">營業時間 | Business Hours</h4>
+      <p data-i18n="footer.hoursText">Monday – Friday | 11:00am – 5:00pm</p>
     </div>
     <div>
-      <h4>Stay in touch</h4>
-      <p class="muted">baccabiu@gmail.com</p>
+      <h4 data-i18n="footer.contact">聯絡方式 | Contact</h4>
+      <p>Email: <a href="mailto:baccabiu.tw@gmail.com">baccabiu.tw@gmail.com</a></p>
+      <p class="social"><a href="https://www.pinkoi.com/store/baccabiu" target="_blank" rel="noopener">Pinkoi Store</a> · <a href="https://www.instagram.com/baccabiu/" target="_blank" rel="noopener">Instagram</a></p>
     </div>
   </div>
-  <div class="wrap footer-bottom">
-    <p>&copy; <span id="year"></span> Baccabi&#39;u. All pieces handmade to order while stock lasts.</p>
-  </div>
+  <div class="wrap footer-bottom">© <span id="year"></span> Baccabi'u International Ltd. All rights reserved.</div>
 </footer>
 
-<!-- ============ CART DRAWER ============ -->
-<div class="drawer-scrim" id="drawerScrim"></div>
-<aside class="cart-drawer" id="cartDrawer" aria-label="Shopping cart">
-  <div class="drawer-head">
-    <h2>Your cart</h2>
-    <button id="cartDrawerClose" aria-label="Close cart">&times;</button>
-  </div>
-  <div class="drawer-body" id="drawerBody"><!-- injected --></div>
-  <div class="drawer-foot" id="drawerFoot"><!-- injected --></div>
-</aside>
-
-<!-- ============ CHECKOUT MODAL ============ -->
-<div class="modal-scrim" id="modalScrim"></div>
-<div class="modal" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
-  <button class="modal-close" id="checkoutClose" aria-label="Close">&times;</button>
-  <h2 id="checkoutTitle">Complete your order</h2>
-
-  <div class="checkout-summary" id="checkoutSummary"><!-- injected --></div>
-
-  <form id="checkoutForm" novalidate>
-    <div class="field">
-      <label for="cName">Full name *</label>
-      <input type="text" id="cName" required autocomplete="name">
-    </div>
-    <div class="field">
-      <label for="cEmail">Email *</label>
-      <input type="email" id="cEmail" required autocomplete="email">
-    </div>
-    <div class="field">
-      <label for="cPhone">Contact number *</label>
-      <input type="tel" id="cPhone" required autocomplete="tel">
-    </div>
-    <div class="field">
-      <label for="cAddress">Delivery address *</label>
-      <textarea id="cAddress" required autocomplete="street-address"></textarea>
-    </div>
-    <div class="field">
-      <label for="cNote">Note (optional)</label>
-      <textarea id="cNote" placeholder="Gift wrap, delivery instructions, anything else…"></textarea>
-    </div>
-    <p class="form-error" id="checkoutError" hidden></p>
-    <button type="submit" class="btn btn-primary full" id="checkoutSubmit">Place order</button>
-  </form>
-
-  <div class="checkout-success" id="checkoutSuccess" hidden>
-    <svg viewBox="0 0 52 52" width="48" height="48"><circle cx="26" cy="26" r="24" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M15 27l7 7 15-15"/></svg>
-    <h3>Order placed</h3>
-    <p id="successMessage"></p>
-    <button class="btn btn-primary" id="successClose">Continue shopping</button>
-  </div>
+<!-- full-screen photo viewer (zoom + drag) -->
+<div class="lightbox" id="lightbox" aria-hidden="true">
+  <button class="lb-close" id="lbClose" aria-label="Close">×</button>
+  <div class="lb-stage" id="lbStage"><img id="lbImg" alt=""></div>
+  <div class="lb-hint" data-i18n="zoom.lbHint">滾輪或雙指放大 · 拖曳移動 · 點兩下切換</div>
+  <button class="lb-nav prev" id="lbPrev" aria-label="Previous">‹</button>
+  <button class="lb-nav next" id="lbNext" aria-label="Next">›</button>
 </div>
 
-<!-- toast -->
 <div class="toast" id="toast"></div>
-<script src="script.js"></script>
+
+<script src="js/i18n.js"></script>
+<script src="js/snapshot.js"></script>
+<script src="js/felt.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>
